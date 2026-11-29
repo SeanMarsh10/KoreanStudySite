@@ -46,11 +46,20 @@ function check(giveUp = false) {
   flipped.value = true;
 }
 
+// Turn the card back first and swap in the next one only once it is edge-on,
+// so the next card's answer is never visible while the card spins back.
+const busy = ref(false);
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function mark(correct) {
-  await api(`/cards/${card.value.id}/review/`, { method: "POST", body: { correct } });
-  reset();
-  i.value += 1;
-  if (isTyping.value) focusGuess();
+  if (busy.value) return;
+  busy.value = true;
+  try {
+    await api(`/cards/${card.value.id}/review/`, { method: "POST", body: { correct } });
+    flipped.value = false;
+    await wait(calm ? 0 : 250);
+    result.value = null; guess.value = ""; i.value += 1;
+    if (isTyping.value) focusGuess();
+  } finally { busy.value = false; }
 }
 </script>
 
