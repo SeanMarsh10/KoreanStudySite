@@ -69,3 +69,15 @@ ul.list li:last-child { border-bottom: 0; }
 .deck-all { background: var(--ink); color: #fff; }
 .deck-all .deck-link span { color: rgb(255 255 255 / .75); }
 @media (prefers-reduced-motion: reduce) { .deck { transition: none; } .deck:hover { transform: none; } }
+
+/* Playlists and typed answers */
+button:disabled { opacity: .5; cursor: not-allowed; }
+.playlist { border-top: 4px solid var(--accent); }
+.playlist .deck-link span { padding-right: 70px; }
+.ok { color: var(--accent); font-weight: 600; }
+
+/* The answer side is hidden (not just turned away) until the card passes edge-on at the halfway point. */
+.card { transition: transform .5s ease-in-out; }
+.back { visibility: hidden; transition: visibility 0s linear .25s; }
+.card.flipped .back { visibility: visible; }
+@media (prefers-reduced-motion: reduce) { .card, .back { transition: none; } }
