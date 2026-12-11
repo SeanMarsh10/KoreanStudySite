@@ -2,8 +2,11 @@
 import { ref, computed, onMounted } from "vue";
 import { api, download } from "./api.js";
 import Study from "./Study.vue";
+import Journal from "./Journal.vue";
+import Goals from "./Goals.vue";
 
 const authed = ref(!!localStorage.getItem("token"));
+const page = ref("decks");
 const creds = ref({ username: "", password: "" }), registering = ref(false), error = ref("");
 const decks = ref([]), deck = ref(null), cards = ref([]), studying = ref(false);
 const ALL = { id: null, name: "All cards", all: true }; // virtual deck: a view of every card, never a copy
@@ -18,7 +21,7 @@ const submitAuth = () => guard(async () => {
   const { token } = await api(registering.value ? "/register/" : "/login/", { method: "POST", body: creds.value });
   localStorage.setItem("token", token); authed.value = true; await loadDecks();
 });
-const logout = () => { localStorage.removeItem("token"); authed.value = false; deck.value = null; };
+const logout = () => { localStorage.removeItem("token"); authed.value = false; deck.value = null; page.value = "decks"; };
 const loadDecks = () => guard(async () => { decks.value = await api("/decks/"); playlists.value = await api("/playlists/"); });
 const addDeck = () => guard(async () => { await api("/decks/", { method: "POST", body: { name: newDeck.value } }); newDeck.value = ""; await loadDecks(); });
 const delDeck = (d) => confirm(`Delete "${d.name}" and its cards?`) && guard(async () => { await api(`/decks/${d.id}/`, { method: "DELETE" }); await loadDecks(); });
@@ -71,6 +74,11 @@ onMounted(() => authed.value && loadDecks());
   <main>
     <header class="bar">
       <h1>Hangul Cards</h1>
+      <nav v-if="authed" class="nav" aria-label="Main">
+        <button :class="{ ghost: page !== 'decks' }" @click="page = 'decks'; loadDecks()">Decks</button>
+        <button :class="{ ghost: page !== 'journal' }" @click="page = 'journal'">Journal</button>
+        <button :class="{ ghost: page !== 'goals' }" @click="page = 'goals'">Goals</button>
+      </nav>
       <button v-if="authed" class="ghost" @click="logout">Log out</button>
     </header>
     <p v-if="error" class="err" role="alert">{{ error }}</p>
@@ -83,6 +91,8 @@ onMounted(() => authed.value && loadDecks());
     </form>
 
     <Study v-else-if="studying" :deck="playlist || deck" @close="closeStudy" />
+    <Journal v-else-if="page === 'journal'" :decks="decks" />
+    <Goals v-else-if="page === 'goals'" />
 
     <template v-else-if="deck">
       <div class="row" style="justify-content:space-between">
