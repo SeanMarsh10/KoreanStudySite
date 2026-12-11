@@ -47,3 +47,32 @@ class Playlist(models.Model):
     name = models.CharField(max_length=100)
     decks = models.ManyToManyField(Deck, related_name="playlists")
     created = models.DateTimeField(auto_now_add=True)
+
+
+class JournalEntry(models.Model):
+    """One private journal entry per user per day."""
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="journal")
+    date = models.DateField()
+    body = models.TextField()
+    note = models.TextField(blank=True)  # optional English note on what you meant to say
+    updated = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["owner", "date"], name="one_entry_per_day")]
+
+
+class GoalState(models.Model):
+    """Per-user progress on the study plan (shown on the Goals page)."""
+    owner = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="goals")
+    start_date = models.DateField(default=timezone.localdate)
+    start_words = models.PositiveIntegerField(default=0)  # cards you already had when the plan started
+    done = models.JSONField(default=list, blank=True)     # ids of the checklist items you have ticked
+
+
+class Mistake(models.Model):
+    """A recurring mistake to watch for, with a tally of how often it comes back."""
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="mistakes")
+    pattern = models.CharField(max_length=100)
+    note = models.TextField(blank=True)
+    count = models.PositiveIntegerField(default=1)
+    updated = models.DateTimeField(auto_now=True)

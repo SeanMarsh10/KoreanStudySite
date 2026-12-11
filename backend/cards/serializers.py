@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import Card, Deck, Playlist
+from .models import Card, Deck, JournalEntry, Mistake, Playlist
 
 
 class DeckSerializer(serializers.ModelSerializer):
@@ -61,3 +61,17 @@ class PlaylistSerializer(serializers.ModelSerializer):
 
     def get_card_count(self, obj):
         return Card.objects.filter(deck__in=obj.decks.all()).count()
+
+
+class JournalEntrySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = JournalEntry
+        fields = ["id", "date", "body", "note"]
+        validators = []  # the view saves by date (update or create), so no uniqueness error
+
+
+class MistakeSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Mistake
+        fields = ["id", "pattern", "note", "count"]
+        read_only_fields = ["count"]
