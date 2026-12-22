@@ -5,7 +5,7 @@ from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.http import HttpResponse
 from django.utils import timezone
 from rest_framework import serializers, status, viewsets
@@ -15,8 +15,10 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
-from .models import Card, Deck, GoalState, JournalEntry, Mistake, Playlist
-from .serializers import CardSerializer, DeckSerializer, JournalEntrySerializer, MistakeSerializer, PlaylistSerializer
+from .models import GRAMMAR_PAIRS, Card, Deck, GoalState, GrammarAttempt, GrammarQuestion, JournalEntry, Mistake, Playlist
+from .serializers import (
+    CardSerializer, DeckSerializer, GrammarAttemptSerializer, GrammarQuestionSerializer, JournalEntrySerializer, MistakeSerializer, PlaylistSerializer,
+)
 
 
 CSV_FIELDS = ["deck", "korean", "english", "romanization", "example", "notes"]
@@ -200,3 +202,102 @@ def goals(request):
         "learned": cards.filter(box__gte=3).count(),  # answered correctly at least twice in a row
         "due": cards.filter(due__lte=timezone.now()).count(),
     })
+
+
+MAX_ATTEMPTS = 100
+
+
+@api_view(["POST"])
+def grammar_attempts(request):
+    """Save one drill session's answers: a list of {pair, correct}, at most 100 items."""
+    data = request.data
+    if not isinstance(data, list) or not data:
+        return Response({"detail": "Send a list of answers."}, status=status.HTTP_400_BAD_REQUEST)
+    if len(data) > MAX_ATTEMPTS:
+        return Response({"detail": f"Send at most {MAX_ATTEMPTS} answers at a time."}, status=status.HTTP_400_BAD_REQUEST)
+    s = GrammarAttemptSerializer(data=data, many=True)
+    s.is_valid(raise_exception=True)
+    GrammarAttempt.objects.bulk_create(GrammarAttempt(owner=request.user, **d) for d in s.validated_data)
+    return Response({"saved": len(s.validated_data)}, status=status.HTTP_201_CREATED)
+
+
+@api_view(["GET"])
+def grammar_stats(request):
+    """All-time {total, correct} per particle pair for this user (pairs never tried show zeros)."""
+    stats = {p: {"total": 0, "correct": 0} for p in GRAMMAR_PAIRS}
+    rows = (GrammarAttempt.objects.filter(owner=request.user).values("pair")
+            .annotate(total=Count("id"), correct=Count("id", filter=Q(correct=True))))
+    for r in rows:
+        if r["pair"] in stats:
+            stats[r["pair"]] = {"total": r["total"], "correct": r["correct"]}
+    return Response(stats)
+
+
+QUESTION_FIELDS = ["topic", "pair", "level", "context", "sentence", "choices", "answer", "english", "explanation"]
+QUESTION_LIMITS = {f.name: f.max_length for f in GrammarQuestion._meta.fields if getattr(f, "max_length", None)}
+
+
+def parse_question_row(row):
+    """Clean one CSV row into GrammarQuestion fields, or return None if it is not a usable question."""
+    d = {k: (row.get(k) or "").strip() for k in QUESTION_FIELDS}
+    if not all(d[k] for k in ["topic", "pair", "sentence", "choices", "answer", "english"]):
+        return None
+    if d["pair"] not in GRAMMAR_PAIRS:
+        return None
+    if any(len(d[k]) > n for k, n in QUESTION_LIMITS.items() if k in d):
+        return None
+    choices = [c.strip() for c in d["choices"].split("|")]
+    if len(choices) != 2 or not all(choices) or choices[0] == choices[1] or d["answer"] not in choices:
+        return None
+    if d["sentence"].count("___") != 1 or "____" in d["sentence"]:  # exactly one blank of three underscores
+        return None
+    try:
+        d["level"] = int(d["level"] or 1)
+    except ValueError:
+        return None
+    if not 0 <= d["level"] <= 32767:
+        return None
+    d["choices"] = "|".join(choices)
+    return d
+
+
+class GrammarQuestionViewSet(viewsets.ReadOnlyModelViewSet):
+    serializer_class = GrammarQuestionSerializer
+
+    def get_queryset(self):
+        qs = GrammarQuestion.objects.filter(owner=self.request.user).order_by("level", "pair", "id")
+        pair = self.request.query_params.get("pair")
+        return qs.filter(pair=pair) if pair else qs
+
+    @action(detail=False, methods=["post"], url_path="import", parser_classes=[MultiPartParser, FormParser])
+    def import_csv(self, request):
+        """CSV columns: topic,pair,level,context,sentence,choices,answer,english,explanation (UTF-8, BOM optional).
+        Duplicates (same sentence and English) are skipped; rows that fail parse_question_row are counted invalid."""
+        upload = request.FILES.get("file")
+        if not upload:
+            return Response({"detail": "Choose a CSV file."}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            text = upload.read().decode("utf-8-sig")
+        except UnicodeDecodeError:
+            return Response({"detail": "Save the file as UTF-8 and try again."}, status=status.HTTP_400_BAD_REQUEST)
+        reader = csv.DictReader(io.StringIO(text))
+        reader.fieldnames = [(h or "").strip().lower() for h in (reader.fieldnames or [])]
+        missing = [k for k in QUESTION_FIELDS if k not in reader.fieldnames]
+        if missing:
+            return Response({"detail": f"The file is missing these columns: {', '.join(missing)}."}, status=status.HTTP_400_BAD_REQUEST)
+
+        key = lambda s, e: (s.lower(), e.lower())  # MySQL compares case-insensitively, so match that here
+        seen = {key(s, e) for s, e in GrammarQuestion.objects.filter(owner=request.user).values_list("sentence", "english")}
+        created = skipped = invalid = 0
+        with transaction.atomic():
+            for row in reader:
+                d = parse_question_row(row)
+                if d is None:
+                    invalid += 1
+                elif key(d["sentence"], d["english"]) in seen:
+                    skipped += 1
+                else:
+                    seen.add(key(d["sentence"], d["english"]))
+                    GrammarQuestion.objects.create(owner=request.user, **d)
+                    created += 1
+        return Response({"created": created, "skipped": skipped, "invalid": invalid})

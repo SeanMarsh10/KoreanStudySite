@@ -4,6 +4,7 @@ import { api, download } from "./api.js";
 import Study from "./Study.vue";
 import Journal from "./Journal.vue";
 import Goals from "./Goals.vue";
+import Grammar from "./Grammar.vue";
 
 const authed = ref(!!localStorage.getItem("token"));
 const page = ref("decks");
@@ -71,13 +72,14 @@ onMounted(() => authed.value && loadDecks());
 </script>
 
 <template>
-  <main>
+  <main :class="{ wide: authed && !studying && page === 'journal' }">
     <header class="bar">
       <h1>Hangul Cards</h1>
       <nav v-if="authed" class="nav" aria-label="Main">
         <button :class="{ ghost: page !== 'decks' }" @click="page = 'decks'; loadDecks()">Decks</button>
         <button :class="{ ghost: page !== 'journal' }" @click="page = 'journal'">Journal</button>
         <button :class="{ ghost: page !== 'goals' }" @click="page = 'goals'">Goals</button>
+        <button :class="{ ghost: page !== 'grammar' }" @click="page = 'grammar'">Grammar</button>
       </nav>
       <button v-if="authed" class="ghost" @click="logout">Log out</button>
     </header>
@@ -93,6 +95,7 @@ onMounted(() => authed.value && loadDecks());
     <Study v-else-if="studying" :deck="playlist || deck" @close="closeStudy" />
     <Journal v-else-if="page === 'journal'" :decks="decks" />
     <Goals v-else-if="page === 'goals'" />
+    <Grammar v-else-if="page === 'grammar'" />
 
     <template v-else-if="deck">
       <div class="row" style="justify-content:space-between">

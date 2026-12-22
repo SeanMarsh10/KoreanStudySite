@@ -65,7 +65,7 @@ async function remove(m) { await api(`/mistakes/${m.id}/`, { method: "DELETE" })
     <p class="muted">Month {{ Math.floor(month) + 1 }} of your plan (started {{ g.start_date }})</p>
 
     <div class="stats">
-      <section class="panel stat"><span class="muted">Cards</span><strong>{{ g.total }}</strong><span class="muted">{{ g.learned }} learned, {{ g.due }} due now</span></section>
+      <section class="panel stat"><span class="muted">Cards</span><strong>{{ g.total }}</strong></section>
       <section class="panel stat"><span class="muted">Journal streak</span><strong>{{ streak }}</strong><span class="muted">{{ thisMonth }} entries this month</span></section>
       <section class="panel stat"><span class="muted">Recurring mistakes</span><strong>{{ mistakes.length }}</strong><span class="muted">on your list</span></section>
     </div>
@@ -73,7 +73,7 @@ async function remove(m) { await api(`/mistakes/${m.id}/`, { method: "DELETE" })
     <section class="panel">
       <h2>Word count</h2>
       <p>Target for today: about {{ expected }} cards. You have {{ g.total }}. <strong>{{ status }}</strong></p>
-      <p class="muted">Learned means answered correctly at least twice in a row. A steady 5 new cards a day matches this plan; 8 a day is a stretch.</p>
+      <p class="muted">A steady 5 new cards a day matches this plan; 8 a day is a stretch.</p>
       <table class="plan">
         <thead><tr><th>Month</th><th>Cards</th><th>Milestone</th></tr></thead>
         <tbody><tr v-for="m in MILESTONES" :key="m.month"><td>{{ m.month }}</td><td>{{ m.words }}</td><td>{{ m.label }}</td></tr></tbody>

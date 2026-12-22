@@ -76,3 +76,36 @@ class Mistake(models.Model):
     note = models.TextField(blank=True)
     count = models.PositiveIntegerField(default=1)
     updated = models.DateTimeField(auto_now=True)
+
+
+# Pair ids for grammar attempts. The first group is auto-generated from nouns (PAIRS in frontend/src/korean.js);
+# the second is for authored meaning-based questions (MEANING_PAIRS in frontend/src/Grammar.vue).
+GRAMMAR_PAIRS = [
+    "topic", "subject", "object", "with-formal", "with-spoken", "copula", "by-means",
+    "e-eseo", "eun-i", "do", "eul-i", "ege-e", "buteo-kkaji", "ro", "time-e",
+]
+
+
+class GrammarAttempt(models.Model):
+    """One answer in a grammar drill, saved in a batch at the end of each session."""
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="grammar_attempts")
+    pair = models.CharField(max_length=30, choices=[(p, p) for p in GRAMMAR_PAIRS])
+    correct = models.BooleanField()
+    at = models.DateTimeField(auto_now_add=True)
+
+
+class GrammarQuestion(models.Model):
+    """An authored question where the right particle depends on meaning, not sound. Imported from CSV."""
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="grammar_questions")
+    topic = models.CharField(max_length=30)
+    pair = models.CharField(max_length=30, choices=[(p, p) for p in GRAMMAR_PAIRS])
+    level = models.PositiveSmallIntegerField(default=1)
+    context = models.CharField(max_length=255, blank=True)  # optional line shown above the sentence
+    sentence = models.CharField(max_length=255)             # exactly one ___ blank
+    choices = models.CharField(max_length=100)              # two options separated by |, e.g. "에|에서"; "(none)" = no particle
+    answer = models.CharField(max_length=50)
+    english = models.CharField(max_length=255)
+    explanation = models.TextField(blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["owner", "sentence", "english"], name="one_question_per_sentence")]

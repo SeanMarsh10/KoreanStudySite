@@ -2,7 +2,7 @@
   "name": "hangul-cards",
   "private": true,
   "type": "module",
-  "scripts": { "dev": "vite", "build": "vite build" },
+  "scripts": { "dev": "vite", "build": "vite build", "test": "node --test src/korean.test.js" },
   "dependencies": { "vue": "^3.4.0" },
   "devDependencies": { "@vitejs/plugin-vue": "^5.0.0", "vite": "^5.0.0" }
 }
