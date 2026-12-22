@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import Card, Deck, JournalEntry, Mistake, Playlist
+from .models import Card, Deck, GrammarAttempt, GrammarQuestion, JournalEntry, Mistake, Playlist
 
 
 class DeckSerializer(serializers.ModelSerializer):
@@ -75,3 +75,15 @@ class MistakeSerializer(serializers.ModelSerializer):
         model = Mistake
         fields = ["id", "pattern", "note", "count"]
         read_only_fields = ["count"]
+
+
+class GrammarAttemptSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = GrammarAttempt
+        fields = ["pair", "correct"]
+
+
+class GrammarQuestionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = GrammarQuestion
+        fields = ["id", "topic", "pair", "level", "context", "sentence", "choices", "answer", "english", "explanation"]

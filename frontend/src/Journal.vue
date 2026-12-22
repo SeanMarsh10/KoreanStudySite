@@ -23,7 +23,7 @@ const month = ref(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
 const byDate = computed(() => Object.fromEntries(entries.value.map((e) => [e.date, e])));
 
 function select(d) {
-  date.value = d; body.value = byDate.value[d]?.body || ""; note.value = byDate.value[d]?.note || ""; msg.value = ""; error.value = "";
+  date.value = d; swaps.value = 0; body.value = byDate.value[d]?.body || ""; note.value = byDate.value[d]?.note || ""; msg.value = ""; error.value = "";
 }
 onMounted(async () => {
   try { entries.value = await api("/journal/"); select(today); } catch (e) { error.value = e.message; }
@@ -54,8 +54,9 @@ const streak = computed(() => {
   return n;
 });
 
-// Prompt of the day (changes with the selected date) and word ideas from a deck
-const prompt = computed(() => PROMPTS[Math.floor(Date.parse(date.value) / 86400000) % PROMPTS.length]);
+// Prompt of the day (changes with the selected date; "Swap" steps through the rest) and word ideas from a deck
+const swaps = ref(0);
+const prompt = computed(() => PROMPTS[(Math.floor(Date.parse(date.value) / 86400000) + swaps.value) % PROMPTS.length]);
 const wordDeck = ref(null), hints = ref([]);
 watch(wordDeck, async (id) => { hints.value = id ? (await api(`/decks/${id}/study/`)).slice(0, 6) : []; });
 
@@ -93,9 +94,12 @@ async function addCard() {
     </div>
   </section>
 
-  <section class="panel">
+  <section class="panel sheet">
     <h2>{{ date === today ? "Today" : date }}</h2>
-    <p class="muted" style="margin-top:0">Prompt: {{ prompt }}</p>
+    <div class="row prompt">
+      <p style="margin:0; flex:1"><span class="muted">Prompt:</span> <span aria-live="polite">{{ prompt }}</span></p>
+      <button class="ghost" aria-label="Swap prompt for a different subject" @click="swaps += 1">Swap</button>
+    </div>
     <select v-model="wordDeck" aria-label="Deck for word ideas">
       <option :value="null">Word ideas: choose a deck</option>
       <option v-for="d in decks" :key="d.id" :value="d.id">{{ d.name }}</option>
@@ -105,7 +109,7 @@ async function addCard() {
       Try to use:
       <span v-for="c in hints" :key="c.id" class="chip"><span class="ko">{{ c.korean }}</span> {{ c.english }}</span>
     </p>
-    <textarea ref="area" v-model="body" class="journal" style="margin-top:12px" placeholder="Write in Korean" aria-label="Journal entry"></textarea>
+    <textarea ref="area" v-model="body" class="journal" placeholder="Write in Korean" aria-label="Journal entry"></textarea>
     <input v-model="note" style="margin-top:8px" placeholder="What you meant to say, in English (optional)" aria-label="English note" />
     <div class="row" style="margin-top:12px">
       <button @click="save">Save entry</button>
